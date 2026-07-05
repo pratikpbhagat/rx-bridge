@@ -1,0 +1,27 @@
+# env
+.env
+.env.local
+
+# macOS
+.DS_Store
+
+# Java / Maven
+apps/*/target/
+apps/*/.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local AI-tooling scaffolding (not part of the app)
+.claude/
+.claude-flow/
+.mcp.json
+
+# Node / Next.js
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+npm-debug.log*

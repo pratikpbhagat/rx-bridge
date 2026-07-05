@@ -1,0 +1,40 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: patient-system
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/patient_db}
+    username: ${SPRING_DATASOURCE_USERNAME:patient_runtime}
+    password: ${SPRING_DATASOURCE_PASSWORD:patient_pw}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+rxbridge:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-change-me-please-1234567890}
+    expiration-minutes: 60
+  internal-api-key: ${INTERNAL_API_KEY:dev-internal-api-key}
+  dispensing-system:
+    base-url: ${DISPENSING_SYSTEM_BASE_URL:http://localhost:8082}
+  web-base-url: ${WEB_BASE_URL:http://localhost:3000}
+
+stripe:
+  secret-key: ${STRIPE_SECRET_KEY:sk_test_placeholder}
+  webhook-secret: ${STRIPE_WEBHOOK_SECRET:whsec_placeholder}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.rxbridge: INFO

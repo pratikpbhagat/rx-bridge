@@ -1,0 +1,97 @@
+services:
+  patient-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: patient_db
+      POSTGRES_USER: patient_app
+      POSTGRES_PASSWORD: ${PATIENT_DB_PASSWORD:-patient_pw}
+    ports:
+      - "5433:5432"
+    volumes:
+      - patient-db-data:/var/lib/postgresql/data
+      - ./infra/patient-db-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U patient_app -d patient_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dispensing-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: dispensing_db
+      POSTGRES_USER: dispensing_app
+      POSTGRES_PASSWORD: ${DISPENSING_DB_PASSWORD:-dispensing_pw}
+    ports:
+      - "5434:5432"
+    volumes:
+      - dispensing-db-data:/var/lib/postgresql/data
+      - ./infra/dispensing-db-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dispensing_app -d dispensing_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dispensing-system:
+    build:
+      context: ./apps/dispensing-system
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://dispensing-db:5432/dispensing_db
+      # Deliberately NOT dispensing_app — that's the postgres image's
+      # bootstrap superuser, which unconditionally bypasses RLS. The app
+      # connects as the ordinary role created by
+      # infra/dispensing-db-init/01-create-runtime-role.sh instead.
+      SPRING_DATASOURCE_USERNAME: dispensing_runtime
+      SPRING_DATASOURCE_PASSWORD: ${DISPENSING_DB_PASSWORD:-dispensing_pw}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-1234567890}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-internal-api-key}
+    depends_on:
+      dispensing-db:
+        condition: service_healthy
+
+  patient-system:
+    build:
+      context: ./apps/patient-system
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://patient-db:5432/patient_db
+      # Deliberately NOT patient_app — see the dispensing-system comment above.
+      SPRING_DATASOURCE_USERNAME: patient_runtime
+      SPRING_DATASOURCE_PASSWORD: ${PATIENT_DB_PASSWORD:-patient_pw}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-1234567890}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-internal-api-key}
+      DISPENSING_SYSTEM_BASE_URL: http://dispensing-system:8082
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_placeholder}
+      WEB_BASE_URL: http://localhost:3000
+    depends_on:
+      patient-db:
+        condition: service_healthy
+      dispensing-system:
+        condition: service_started
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        # Baked into the client bundle at build time (Next.js NEXT_PUBLIC_*
+        # vars are not readable at runtime) — must be the URL the *browser*
+        # can reach, not the internal docker-network hostname.
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8081
+    environment:
+      # Read at request time by Server Components (SSR data fetching) —
+      # must reach patient-system over the internal docker network, unlike
+      # NEXT_PUBLIC_API_BASE_URL above which is for the browser.
+      API_INTERNAL_BASE_URL: http://patient-system:8081
+    ports:
+      - "3000:3000"
+    depends_on:
+      - patient-system
+
+volumes:
+  patient-db-data:
+  dispensing-db-data:
