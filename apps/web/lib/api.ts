@@ -1,3 +1,5 @@
+import { clearSession } from "@/lib/auth";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8081";
 
 export class ApiError extends Error {
@@ -24,6 +26,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       // response had no JSON body — fall back to statusText
     }
+
+    // A 401 on an authenticated request means the token is missing/expired
+    // (JWTs here expire after 60 min) — the stored session is stale, so
+    // clear it and bounce to login rather than leaving the app in a
+    // confusing half-authenticated state (nav still showing account links
+    // that 401 the moment you click them).
+    if (res.status === 401 && token && typeof window !== "undefined") {
+      clearSession();
+      window.location.href = "/login";
+    }
+
     throw new ApiError(res.status, message);
   }
 

@@ -2,18 +2,26 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { clearSession, getName, getRole, isStaff } from "@/lib/auth";
 
 export default function NavBar() {
   const router = useRouter();
+  const pathname = usePathname();
   const [role, setRole] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
 
+  // NavBar lives in the root layout, which Next.js keeps mounted across
+  // client-side <Link> navigations (it never remounts on its own). Since
+  // auth state lives in localStorage rather than a cookie/server session,
+  // nothing else would ever tell this component to re-check it — without
+  // `pathname` as a dependency, login/logout would clear or set
+  // localStorage correctly but the nav would keep showing whatever it
+  // displayed on its very first mount, indefinitely.
   useEffect(() => {
     setRole(getRole());
     setName(getName());
-  }, []);
+  }, [pathname]);
 
   function logout() {
     clearSession();
